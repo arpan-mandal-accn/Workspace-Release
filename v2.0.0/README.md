@@ -1,0 +1,165 @@
+# v2.0.0 - 2026-12-25
+
+The platform is now **GenWizard Secure Workspace**. The new name is used everywhere: the dashboard,
+emails, folders, services, the database and the package names. Scripts, schedules, API keys and the
+API work as before. This release also adds **Deployment** (dev to prod through GitHub packages, with
+approval), **Code review**, per-user **colour themes**, allowed recipients for **script email** and a
+regrouped **Settings** page.
+
+**Both the server AND the agent changed. A server or device installed before the rename (1.6.x) is
+moved with the one-time migration scripts, not the patch.**
+
+> ### Read this before upgrading
+>
+> **1. Snapshot the server first.** The migration moves folders and renames the database, which is
+> effectively one-way. It also takes a copy-only database backup and checks it before anything moves.
+>
+> **2. Server:** run `setup\migrate.ps1` (elevated) from the extracted Setup or patch zip. It moves
+> the code and data to `C:\Program Files\Secure Workspace` and `C:\ProgramData\Secure Workspace`,
+> renames the scheduled tasks, firewall rules, IIS site, database and SQL login, installs 2.0.0 and
+> verifies the result. It refuses anything but a 1.6.x server and changes nothing if a check fails.
+> `setup\update.ps1` on its own refuses a server installed before the rename.
+>
+> **3. Desktop devices:** run `migrate-agent.ps1` (elevated) on each device, from the extracted agent
+> zip or agent patch. The device keeps its enrollment, so no new token is needed. Wait until no
+> desktop job is running.
+>
+> **4. Old folder paths remain as links** to the new folders, so scripts with hard-coded paths keep
+> working.
+>
+> **5. Update mail and ticket rules.** Email subjects now start with `[Secure Workspace]` and
+> ServiceNow incidents with `Secure Workspace:`. CyberArk password requests send the reason
+> `DesktopRun`.
+>
+> **6. Deployment stays hidden until it is switched on.** On prod, open **Settings → Deployment →
+> Receiving**, switch on **Accept script deployments** and generate the deployment key. On dev, switch
+> on **Show Deployment** and enter that key and prod's address under **Connections**.
+>
+> **7. After the update, tell users what changed:** **System → Send Notification → What's new →
+> Post tour**. This release's highlights are filled in.
+>
+> Try it on the dev server and one dev device first. Keep the 1.6.0 packages: rolling back (steps in
+> `setup\SETUP_GUIDE.md`) reinstalls 1.6.0.
+
+## Packages
+
+| File | Size | Description |
+|---|---|---|
+| `SecureWorkspace-2.0.0-Setup.zip` | ~66 MB | **Fresh server install.** Includes the offline Python cp312 wheelhouse, no internet required. Run `setup\install.ps1`; a server installed before the rename runs `setup\migrate.ps1` instead. A detailed `setup\INSTALL.html` walkthrough is bundled. |
+| `SecureWorkspace-2.0.0-patch.zip` | ~13.7 MB | **Server patch.** Carries `setup\migrate.ps1` for the one-time move of a 1.6.x server, and `setup\update.ps1` for in-place updates of Secure Workspace servers. |
+| `SecureWorkspace-Agent-2.0.0.zip` | ~38 MB | **Full agent installer** for a runner device. Bundles its own offline wheelhouse and the FreeRDP client. Run `install.ps1`, or `migrate-agent.ps1` on a device installed before the rename. |
+| `SecureWorkspace-Agent-2.0.0-patch.zip` | ~3.8 MB | **Agent patch.** Carries `migrate-agent.ps1` for the one-time move of a device, and `update-agent.ps1` for in-place updates. |
+
+Password: shared separately. It is new for 2.0.0; the 1.6.0 packages keep their earlier password.
+
+<details>
+<summary>SHA-256 checksums</summary>
+
+```
+14dc89ce4d4c855b5cf4389d390f1474f3e1f28d54096b642e17945de756baa5  SecureWorkspace-2.0.0-Setup.zip
+7c5daad5213cb1a45f8d410df3d9d87d3867d1c48e612eda6bdec3de520d4bb4  SecureWorkspace-2.0.0-patch.zip
+089fae1ed502fcf5689a670a2e1dd622a9fd4c561ce0e43a7d240e3d93da1cb6  SecureWorkspace-Agent-2.0.0.zip
+43d79acaf6d8ad4d6b6e5373b79fc2b344737245d0c5116942f4cbf187b94add  SecureWorkspace-Agent-2.0.0-patch.zip
+```
+
+In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256`.
+</details>
+
+## Added
+
+- **Deployment** (off by default; **Settings → Deployment → Show Deployment**). It moves an item
+  from dev to prod in two steps:
+  - **Deploy → New → Create package** stores a fixed version in a private GitHub repo and returns a
+    **Package ID**: `PKG_` and the UTC time to the millisecond, such as `PKG_20261224153012345`.
+    - Each package is one zip in its item's folder (`agents/<name>/PKG_….zip`), so every version of an
+      item sits side by side, with a commit, a tag and a release.
+    - A live pipeline view shows each step and its log while the package is built.
+    - **Deploy → My packages** lists every package you created, so a Package ID can always be found again.
+    - A **Genwizard agent** package is found by its **persona ID** in the development Genwizard. It
+      holds the persona and, ticked by default, its tools, knowledge indexes, index documents, and
+      access roles and policies.
+    - A **Workspace tool** package holds a script and, ticked by default, its custom libraries, the
+      scripts it calls and the names of its config values (never the values).
+  - **Deploy → Request deployment** takes the Package ID, a ServiceNow change or task number
+    (`CHG`, `CTASK`, `TASK`, `SCTASK`), test evidence, notes and the planned date and time.
+
+  **Requests** (Administrators and Platform Managers) shows what changes in prod and the package's
+  code review report, then approves or rejects. Nothing deploys by itself: an approved request
+  waits, approvers are emailed before its planned time and again at it, and it is marked
+  **Overdue** once the time has passed. An approver deploys it with **Deploy now**, choosing which parts
+  of the package go out (the item itself always does); a failed deployment can be retried with the same
+  choice. Deployments run one at a time, and when two approvers act on the same request at once, only
+  the first goes through. Every step is recorded. **Deploy** lists the requests (all of the user's teams, or only
+  their own) with **Create package** and **Request deployment**. **History** lists deployments and packages; Administrators and Platform Managers see
+  everything, other users see their teams' items and their own.
+
+  Deployments create and update in prod and never delete anything there. A Genwizard object that
+  already exists in prod is updated (`PUT`); a missing one is created (`POST`). On the first deployment,
+  a persona with the same name in prod (capitals ignored) is updated instead of duplicated, and an index
+  document with the same file name is replaced. Prod receives Workspace
+  tools at `/api/v1/deploy/*`, only while **Accept script deployments** is on and only with its single
+  deployment key. **Settings → Deployment → Receiving** shows prod's address and generates or rotates
+  the key; rotating stops the old key at once. The key can do nothing else and is not listed under
+  API Keys. A deployed script keeps its slug,
+  so callers keep working, and gets a new version labelled with the Package ID. Connections (GitHub,
+  Genwizard dev and prod, the target Secure Workspace) are set up in **Settings → Deployment**; their
+  secrets are encrypted and included in backups. Viewers see only their teams' deployments, past and
+  upcoming; they cannot create packages, request deployments or run code reviews.
+- **Code review** (with Deployment). Administrators and Platform Managers set the standard in
+  **Settings → Code review**, separately for Genwizard agents and Workspace tools: which checks run
+  (syntax, hard-coded secrets, code quality, security rules, platform rules, dependencies, and an
+  optional AI review by a Genwizard persona), which must pass, and what makes each one fail.
+  - A review either passes or fails. **Create package** always reviews the code first; a failed review
+    stops the pipeline and no package is created.
+  - The **Code review** page lets everyone except viewers check an item before packaging it. Each
+    person's reviews are visible only to them, kept for the days set in Settings, and download as a
+    PDF.
+  - Approvers read the package's full report on the Requests page.
+- **GitHub token reminder** (**Settings → Deployment → Connections**). A set number of days after the
+  token is saved, a reminder goes out by email, as a ServiceNow incident, or both, and then again at a
+  set interval until a new token is saved.
+- **Library version history.** Each save of a custom library, including a deployment, keeps the
+  previous version. **Libraries** shows the versions, compares one with the current code and restores it.
+- **One size on every screen.** **Settings → General → Appearance** has **Match display scaling**
+  (Windows display scaling from 100% to 175%) and **Ignore browser zoom**. Each user can also set a zoom
+  from 80% to 120% in the **Appearance** menu; it is saved in that browser.
+- **Allowed recipients for script email** (**Settings → Email → Script email**). When the list is
+  on, `send_mail` / `Send-Mail` deliver only to listed addresses or whole domains (`@corp.com`). The
+  result's `status` is `sent`, `partial` (some recipients skipped) or `blocked` (nothing sent), and
+  `blocked` lists the skipped addresses. Each skipped send is audited. An optional footer, with
+  editable text, can go under every script email. Platform emails (alerts, summary, welcome) are not
+  filtered.
+- **Colour themes: Original and Accenture.** The palette button in the top bar opens **Appearance**,
+  with Light | Dark and the colour theme. Each user's colour theme is saved to their account. Until
+  they choose one, they see the default from **Settings → General → Appearance**, which also sets the
+  sign-in page.
+- **Settings, regrouped.** The sections sit in 4 groups and are shown one at a time. Search covers
+  every section, and each card has its own Save. **ServiceNow** has its own section under
+  **Email & alerts**, used by every feature that raises incidents.
+
+## Changed
+
+- **New name** on every page, the sign-in page, the User Guide, emails and notifications, using
+  *GenWizard Secure Workspace* in full and *Secure Workspace* for short. The sidebar shows **Workspace**
+  and the version, and its first section is now **Tools**.
+- **Folders and services:** `C:\Program Files\Secure Workspace`, `C:\ProgramData\Secure Workspace` and
+  `C:\ProgramData\Secure Workspace Agent`; scheduled tasks `SecureWorkspace`, `SecureWorkspace-Watchdog`,
+  `SecureWorkspace-CertRebind` and `SecureWorkspace-Restart`; agent service `SecureWorkspaceAgent`;
+  firewall rules `Secure Workspace (<port>)`; IIS site `SecureWorkspace`.
+- **Database and SQL login** are both `secure_workspace` (renamed in place: same data, same login
+  password).
+- **Packages:** `SecureWorkspace-2.0.0-Setup.zip`, `SecureWorkspace-2.0.0-patch.zip`,
+  `SecureWorkspace-Agent-2.0.0.zip` and `SecureWorkspace-Agent-2.0.0-patch.zip`.
+- **Backups** are named `SecureWorkspace-backup-…`. Backups and script exports from earlier versions
+  are still listed, restored and imported as before.
+- **Saved texts** (alert subject, email sign-off, welcome email) and in-app notifications that are
+  still showing take the new name during the update; your own wording around it is kept. Run history
+  and the audit log stay as recorded.
+
+> **Unchanged:** the `sw*` helpers and libraries (`swmail`, `swfile`, `sw_config`, `get_file`,
+> `share_file`, `Get-SwFile`, `Publish-SwFile`, `Send-Mail`): SW now stands for Secure Workspace.
+>
+> **Schema:** additive, applied by `update.ps1`: new tables `mail_allowlist`, `deploy_packages`,
+> `deploy_requests`, `library_versions` and `code_reviews`; new columns `admin_users.ui_theme`,
+> `api_keys.can_deploy`, `scripts.deploy_id`, `scripts.deploy_version` and `libraries.updated_by`.
+> **Dependencies:** no change.
