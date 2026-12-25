@@ -56,10 +56,10 @@ Password: shared separately. It is new for 2.0.0; the 1.6.0 packages keep their 
 <summary>SHA-256 checksums</summary>
 
 ```
-14dc89ce4d4c855b5cf4389d390f1474f3e1f28d54096b642e17945de756baa5  SecureWorkspace-2.0.0-Setup.zip
-7c5daad5213cb1a45f8d410df3d9d87d3867d1c48e612eda6bdec3de520d4bb4  SecureWorkspace-2.0.0-patch.zip
-089fae1ed502fcf5689a670a2e1dd622a9fd4c561ce0e43a7d240e3d93da1cb6  SecureWorkspace-Agent-2.0.0.zip
-43d79acaf6d8ad4d6b6e5373b79fc2b344737245d0c5116942f4cbf187b94add  SecureWorkspace-Agent-2.0.0-patch.zip
+f3dc989684f4cec4f6de785949c40ffc83513aea42d8ef2a8fe2821b0403f8bd  SecureWorkspace-2.0.0-Setup.zip
+d101de494a45c681cb87332386a70a9a83e146f93f2903c9df47ef09468b555b  SecureWorkspace-2.0.0-patch.zip
+8670b3a1d3b79fa6e7b0c849082b84bb4d26a9e5edaac3df36f88403fd47b4ee  SecureWorkspace-Agent-2.0.0.zip
+1ece04cd44c01610affdeb12b3fc9d6010b52dd9cd63743163c574ac3dcf06fe  SecureWorkspace-Agent-2.0.0-patch.zip
 ```
 
 In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256`.
@@ -85,7 +85,8 @@ In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256
 
   **Requests** (Administrators and Platform Managers) shows what changes in prod and the package's
   code review report, then approves or rejects. Nothing deploys by itself: an approved request
-  waits, approvers are emailed before its planned time and again at it, and it is marked
+  waits, approvers are emailed before its planned time and again at it (requesters get a
+  confirmation when they create a request, which can be switched off), and it is marked
   **Overdue** once the time has passed. An approver deploys it with **Deploy now**, choosing which parts
   of the package go out (the item itself always does); a failed deployment can be retried with the same
   choice. Deployments run one at a time, and when two approvers act on the same request at once, only
@@ -128,7 +129,8 @@ In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256
   result's `status` is `sent`, `partial` (some recipients skipped) or `blocked` (nothing sent), and
   `blocked` lists the skipped addresses. Each skipped send is audited. An optional footer, with
   editable text, can go under every script email. Platform emails (alerts, summary, welcome) are not
-  filtered.
+  filtered. Their footer line is now a separate setting (**Settings → Email → Platform email**):
+  on by default, with editable text, or off.
 - **Colour themes: Original and Accenture.** The palette button in the top bar opens **Appearance**,
   with Light | Dark and the colour theme. Each user's colour theme is saved to their account. Until
   they choose one, they see the default from **Settings → General → Appearance**, which also sets the
