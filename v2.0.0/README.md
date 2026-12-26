@@ -41,6 +41,42 @@ moved with the one-time migration scripts, not the patch.**
 > Try it on the dev server and one dev device first. Keep the 1.6.0 packages: rolling back (steps in
 > `setup\SETUP_GUIDE.md`) reinstalls 1.6.0.
 
+## Update of 26 December 2026
+
+The 2.0.0 packages were rebuilt with the changes below. The version stays 2.0.0.
+
+- **A server already on 2.0.0:** apply the new `SecureWorkspace-2.0.0-patch.zip` with
+  `setup\update.ps1` (elevated). No `-Deps` needed, no schema change. Do this on prod too: the
+  dev server's **Compare** tab reads prod through a new read-only route that only the updated prod has.
+- **A server still on 1.6.x:** use `setup\migrate.ps1` as described above; it installs this build.
+- **Devices:** the agent did not change. A device on 2.0.0 needs nothing.
+
+What changed:
+
+- **Compare with production** (Requests review, **Compare** tab, Administrators and Platform
+  Managers): reads prod when opened, read only, and marks each item of the package **New**,
+  **Different** or **Same**, matched the way the deployment matches them. Different items open side
+  by side, prod on the left and the package on the right, so edits made in prod by hand show up before
+  they are overwritten. For Workspace tools it uses prod's deployment key; prod records each read in
+  its audit log.
+- **Role access in prod for new Genwizard items:** `SUPER_ADMIN` always gets access to a persona,
+  tool or index the deployment creates; other dev roles get it only when a role with the same name
+  exists in prod (the pipeline log warns when it does not). Roles are never created, and items prod
+  already had keep their access as it is.
+- **Deploy and History:** **Deploy** lists upcoming deployments (pending approval, approved, in
+  progress); **History** lists finished ones (deployed, failed, rejected, cancelled). Viewers can open
+  Deploy read-only to see their teams' upcoming deployments.
+- **Admin Guide** under **Help**, for Administrators and Platform Managers: setup, every setting,
+  users and teams, Deployment, the code review standard and troubleshooting. The User Guide now covers
+  only what editors and operators use.
+- **Code review page:** Administrators and Platform Managers see everyone's reviews, with a **Run by**
+  column and a person filter; other people's reviews open read-only. Everyone else still sees only
+  their own.
+- **Saved passwords, tokens and keys** in Settings show as dots instead of an empty box; they cannot be
+  revealed, and clicking the box lets you type a new value.
+- **Smaller fixes:** the Requests review dialog is wider; the pipeline log has a copy icon inside the
+  log; older deployment records show only the steps they ran.
+
 ## Packages
 
 | File | Size | Description |
