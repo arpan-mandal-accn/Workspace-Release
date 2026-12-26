@@ -41,6 +41,27 @@ moved with the one-time migration scripts, not the patch.**
 > Try it on the dev server and one dev device first. Keep the 1.6.0 packages: rolling back (steps in
 > `setup\SETUP_GUIDE.md`) reinstalls 1.6.0.
 
+## Update of 27 December 2026
+
+The 2.0.0 packages were rebuilt again. The version stays 2.0.0.
+
+- **Servers on 2.0.0:** apply the new `SecureWorkspace-2.0.0-patch.zip` with `setup\update.ps1`
+  (elevated) on **both dev and prod**. No `-Deps` needed, no schema change. Dev stops packaging and
+  sending libraries; prod stops accepting them.
+- **Servers still on 1.6.x:** use `setup\migrate.ps1`; it installs this build.
+- **Devices:** the agent did not change.
+
+What changed:
+
+- **Custom libraries stay out of Deployment.** Only administrators maintain custom libraries, on
+  each server. A Workspace tool package no longer includes them, the code review and the AI review no
+  longer read them, and **Send to the reviewer** no longer offers them. Packages made earlier that
+  contain libraries deploy without them.
+- **Production never writes a library.** The receiving server ignores any library it is sent and
+  stops the deployment, before changing anything, when a library the script uses is missing there:
+  an administrator must create it first. **Compare** warns about a missing library instead of
+  comparing library code.
+
 ## Update of 26 December 2026
 
 The 2.0.0 packages were rebuilt with the changes below. The version stays 2.0.0.
@@ -114,8 +135,9 @@ In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256
     - A **Genwizard agent** package is found by its **persona ID** in the development Genwizard. It
       holds the persona and, ticked by default, its tools, knowledge indexes, index documents, and
       access roles and policies.
-    - A **Workspace tool** package holds a script and, ticked by default, its custom libraries, the
-      scripts it calls and the names of its config values (never the values).
+    - A **Workspace tool** package holds a script and, ticked by default, the scripts it calls and the
+      names of its config values (never the values). Custom libraries are never packaged, reviewed or
+      deployed: administrators maintain them on each server.
   - **Deploy → Request deployment** takes the Package ID, a ServiceNow change or task number
     (`CHG`, `CTASK`, `TASK`, `SCTASK`), test evidence, notes and the planned date and time.
 
@@ -155,7 +177,7 @@ In PowerShell: `Get-FileHash .\SecureWorkspace-2.0.0-patch.zip -Algorithm SHA256
 - **GitHub token reminder** (**Settings → Deployment → Connections**). A set number of days after the
   token is saved, a reminder goes out by email, as a ServiceNow incident, or both, and then again at a
   set interval until a new token is saved.
-- **Library version history.** Each save of a custom library, including a deployment, keeps the
+- **Library version history.** Each save of a custom library keeps the
   previous version. **Libraries** shows the versions, compares one with the current code and restores it.
 - **One size on every screen.** **Settings → General → Appearance** has **Match display scaling**
   (Windows display scaling from 100% to 175%) and **Ignore browser zoom**. Each user can also set a zoom
