@@ -6,11 +6,11 @@
 
 **The on-prem Windows automation platform** - author, schedule, and run
 Python · PowerShell · VBScript at scale, from a clean dashboard, with team-scoped
-access, Active Directory sign-in, desktop-automation runners and governed deployment.
+access, Active Directory and Okta sign-in, desktop-automation runners and governed deployment.
 
 <br/>
 
-![Version](https://img.shields.io/badge/version-2.0.0-6D28D9?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-2.1.0-6D28D9?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.11%20|%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Packages](https://img.shields.io/badge/packages-AES--256-16A34A?style=for-the-badge&logo=gnuprivacyguard&logoColor=white)
@@ -37,7 +37,7 @@ or a REST API - with role-based access, AD sign-in, failure alerting, and full r
 Desktop-automation runners execute GUI scripts in a real interactive session, and platform backups
 restore on the same or a new server. Version 2.0 adds **Deployment**: Genwizard agents and Workspace
 tools move from dev to prod as versioned packages in GitHub, after an automated **code review** and an
-approval.
+approval. Version 2.1 adds **Okta single sign-on** (OpenID Connect or SAML 2.0).
 
 <table>
 <tr>
@@ -57,6 +57,7 @@ approval.
 ### 🔐 Security &amp; access
 - 👥 **Teams &amp; RBAC** - 5 roles, capability-based, folder-scoped
 - 🪪 **Active Directory** sign-in, provisioning, group→role sync
+- 🔐 **Okta single sign-on** - OpenID Connect or SAML 2.0, roles still from the AD sync
 - 🔑 Team-scoped **API keys** + HMAC-signed callbacks, run limits per key and per script
 - ✉️ Allowed recipients for **script email**, notifications, first-login T&amp;C gate
 
@@ -73,7 +74,7 @@ approval.
 | 🚀 **API / server** | FastAPI (async), single uvicorn process |
 | 🗄️ **Database** | SQL Server via `aioodbc` - database `secure_workspace` |
 | 🎨 **Frontend** | Vanilla JS + HTML, Monaco editor |
-| 🔑 **Auth** | Cookie sessions + AD/LDAP + API keys |
+| 🔑 **Auth** | Cookie sessions + AD/LDAP + Okta SSO + API keys |
 | 🖥️ **Desktop runners** | Outbound-WebSocket agent - LocalSystem service, Win32 token APIs |
 | 🧬 **Schema** | Model-driven, **additive-only** - never drops data |
 
@@ -81,25 +82,24 @@ approval.
 
 ## 📦 Downloads
 
-> Latest release: **[v2.0.0](v2.0.0/)** · released 2026-12-25
+> Latest release: **[v2.1.0](v2.1.0/)** · released 2027-01-01
 
-> ⚠️ **Check this before you upgrade to 2.0.0.**
+> ⚠️ **Check this before you upgrade to 2.1.0.**
 >
-> **A server or device installed before the rename (1.6.x) is moved once with the migration
-> scripts**: `setup\migrate.ps1` on the server, `migrate-agent.ps1` on each desktop device. Snapshot
-> the server first and try it on dev first.
+> **The server must be on 2.0.0 or later.** `setup\update.ps1` stops, changing nothing, on an older
+> server. A server or device still on 1.6.x moves to 2.0.0 with the **[v2.0.0 packages](v2.0.0/)**
+> first: the 2.1.0 packages no longer carry the one-time migration scripts.
 >
-> **Update mail and ticket rules:** email subjects now start with `[Secure Workspace]`, ServiceNow
-> incidents with `Secure Workspace:`.
+> **Desktop devices on 2.0.0 can stay on it:** the agent code did not change.
 >
-> Full detail in the **[v2.0.0 notes](v2.0.0/)**.
+> Full detail in the **[v2.1.0 notes](v2.1.0/)**.
 
 | Package | Size | Use it to |
 |:--|--:|:--|
-| 🟣 **`SecureWorkspace-2.0.0-Setup.zip`** | ~66 MB | **Install a fresh server** - bundles the Python 3.12 wheelhouse, fully offline (guide in `setup\INSTALL.html`) |
-| 🟡 **`SecureWorkspace-2.0.0-patch.zip`** | ~13.7 MB | **Migrate a 1.6.x server** (`setup\migrate.ps1`) or **update a Secure Workspace server** (`setup\update.ps1`) |
-| 🟢 **`SecureWorkspace-Agent-2.0.0.zip`** | ~38 MB | **Install a desktop runner** on a device - bundles its own offline wheelhouse |
-| ⚪ **`SecureWorkspace-Agent-2.0.0-patch.zip`** | ~4 MB | **Migrate a 1.6.x device** (`migrate-agent.ps1`) or **update an installed agent** (`update-agent.ps1`) |
+| 🟣 **`SecureWorkspace-2.1.0-Setup.zip`** | ~71 MB | **Install a fresh server** - bundles the Python 3.12 wheelhouse, fully offline (guide in `setup\INSTALL.html`) |
+| 🟡 **`SecureWorkspace-2.1.0-patch.zip`** | ~22 MB | **Update a server on 2.0.0 or later** (`setup\update.ps1`) |
+| 🟢 **`SecureWorkspace-Agent-2.1.0.zip`** | ~38 MB | **Install a desktop runner** on a device - bundles its own offline wheelhouse |
+| ⚪ **`SecureWorkspace-Agent-2.1.0-patch.zip`** | ~4 MB | **Update an installed agent** (`update-agent.ps1`) |
 
 <br/>
 
@@ -109,7 +109,7 @@ approval.
 <summary><b>🟣 Fresh server install</b></summary>
 
 ```powershell
-# Extract SecureWorkspace-2.0.0-Setup.zip (7-Zip → enter password), then elevated:
+# Extract SecureWorkspace-2.1.0-Setup.zip (7-Zip → enter password), then elevated:
 cd SecureWorkspace
 .\setup\install.ps1
 ```
@@ -119,23 +119,10 @@ Dashboard: `https://<host>/dashboard/`.
 </details>
 
 <details>
-<summary><b>🔵 Migrate a server installed before the rename (1.6.x)</b></summary>
-
-```powershell
-# Snapshot the machine first. Extract the Setup or patch zip, then elevated:
-cd SecureWorkspace
-.\setup\migrate.ps1
-```
-Checks first and changes nothing if a check fails. Then it backs up the config and the database,
-moves the folders, renames the tasks, firewall rules, IIS site, database and SQL login, installs
-2.0.0 and verifies the result. Rollback steps are in `setup\SETUP_GUIDE.md`.
-</details>
-
-<details>
 <summary><b>🟡 Patch an existing Secure Workspace server</b></summary>
 
 ```powershell
-# Already running Secure Workspace? Extract the patch zip, then elevated:
+# Server on 2.0.0 or later? Extract the patch zip, then elevated:
 cd SecureWorkspace
 .\setup\update.ps1
 ```
@@ -156,15 +143,14 @@ appears **online** in the server's Devices page within seconds.
 </details>
 
 <details>
-<summary><b>⚪ Migrate or update an installed agent</b></summary>
+<summary><b>⚪ Update an installed agent</b></summary>
 
 ```powershell
 cd SecureWorkspace-Agent-patch
-.\migrate-agent.ps1        # once, on a device installed before the rename (1.6.x)
-.\update-agent.ps1         # later updates; add -Deps if requirements.txt changed
+.\update-agent.ps1         # add -Deps if requirements.txt changed
 ```
-`migrate-agent.ps1` moves the agent to the new folders and service name and keeps the enrollment.
-`update-agent.ps1` stops the service, overlays only the Python source, restarts.
+Stops the service, overlays only the Python source, restarts. A device still on 1.6.x moves to
+2.0.0 with the [v2.0.0 agent packages](v2.0.0/) first.
 </details>
 
 <br/>
@@ -206,6 +192,6 @@ Reach out for the zip password or any deployment questions:
 **Arpan Mandal**
 [![Email](https://img.shields.io/badge/arpan.mandal@accenture.com-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:arpan.mandal@accenture.com)
 
-<sub>GenWizard Secure Workspace 2.0.0 · Windows / on-prem · FastAPI + SQLAlchemy (SQL Server) + vanilla-JS dashboard</sub>
+<sub>GenWizard Secure Workspace 2.1.0 · Windows / on-prem · FastAPI + SQLAlchemy (SQL Server) + vanilla-JS dashboard</sub>
 
 </div>
